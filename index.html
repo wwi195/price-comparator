@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>単価比較ツール</title>
+  <style>
+    /* ===== リセット・ベース ===== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Noto Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN",
+                   "Meiryo", sans-serif;
+      background: #f5f5f5;
+      color: #212121;
+      min-height: 100vh;
+      padding: 24px 16px 48px;
+    }
+
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+
+    header h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: #1b5e20;
+      letter-spacing: 0.04em;
+    }
+
+    header p {
+      margin-top: 6px;
+      font-size: 0.85rem;
+      color: #757575;
+    }
+
+    /* ===== カード2列 ===== */
+    .cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 520px) {
+      .cards { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: #fff;
+      border: 2px solid #e0e0e0;
+      border-radius: 12px;
+      padding: 20px 18px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .card-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #fff;
+      background: #2e7d32;
+      border-radius: 4px;
+      padding: 2px 8px;
+      letter-spacing: 0.06em;
+    }
+
+    .card-label.b { background: #388e3c; }
+
+    /* ===== フォーム ===== */
+    .field { margin-bottom: 14px; }
+
+    label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #555;
+      margin-bottom: 4px;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-family: inherit;
+      color: #212121;
+      background: #fff;
+      appearance: none;
+      -webkit-appearance: none;
+      transition: border-color 0.15s;
+      outline: none;
+    }
+
+    input:focus, select:focus {
+      border-color: #2e7d32;
+      box-shadow: 0 0 0 3px rgba(46, 125, 50, 0.12);
+    }
+
+    select:disabled {
+      background: #f0f0f0;
+      color: #888;
+      cursor: not-allowed;
+    }
+
+    .row { display: flex; gap: 8px; }
+    .row .field:first-child { flex: 1; }
+    .row .field:last-child  { width: 80px; }
+
+    /* ===== ボタン ===== */
+    .actions {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      margin-bottom: 24px;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      padding: 12px 28px;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    button:active { transform: scale(0.97); }
+
+    #btn-compare {
+      background: #2e7d32;
+      color: #fff;
+    }
+
+    #btn-compare:hover  { background: #1b5e20; }
+    #btn-compare:disabled { background: #a5d6a7; cursor: not-allowed; }
+
+    #btn-reset {
+      background: #e0e0e0;
+      color: #424242;
+    }
+
+    #btn-reset:hover { background: #bdbdbd; }
+
+    /* ===== エラー ===== */
+    .error {
+      display: none;
+      background: #ffebee;
+      border: 1px solid #ef9a9a;
+      border-radius: 8px;
+      padding: 10px 14px;
+      color: #c62828;
+      font-size: 0.88rem;
+      margin-bottom: 16px;
+    }
+
+    .error.show { display: block; }
+
+    /* ===== 結果エリア ===== */
+    #result { display: none; margin-bottom: 28px; }
+    #result.show { display: block; }
+
+    .result-cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 520px) {
+      .result-cards { grid-template-columns: 1fr; }
+    }
+
+    .result-card {
+      background: #fff;
+      border: 2px solid #e0e0e0;
+      border-radius: 12px;
+      padding: 18px 16px;
+      text-align: center;
+    }
+
+    .result-card.winner {
+      border-color: #2e7d32;
+      background: #e8f5e9;
+    }
+
+    .result-name {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #555;
+      margin-bottom: 6px;
+    }
+
+    .result-price {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: #1b5e20;
+      line-height: 1.2;
+    }
+
+    .result-price span {
+      font-size: 0.9rem;
+      font-weight: 400;
+      color: #555;
+    }
+
+    .badge {
+      display: inline-block;
+      margin-top: 8px;
+      background: #2e7d32;
+      color: #fff;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 99px;
+      letter-spacing: 0.04em;
+    }
+
+    .diff-banner {
+      background: #fff;
+      border: 1px solid #a5d6a7;
+      border-radius: 10px;
+      padding: 14px 18px;
+      text-align: center;
+      font-size: 0.95rem;
+      color: #2e7d32;
+      font-weight: 700;
+    }
+
+    .diff-banner .sub {
+      margin-top: 4px;
+      font-size: 0.8rem;
+      font-weight: 400;
+      color: #555;
+    }
+
+    /* ===== 履歴セクション ===== */
+    #history-section {
+      background: #fff;
+      border: 1px solid #e0e0e0;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .history-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: #f9fbe7;
+      border-bottom: 1px solid #e0e0e0;
+    }
+
+    .history-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #1b5e20;
+    }
+
+    .history-empty {
+      padding: 24px;
+      text-align: center;
+      font-size: 0.85rem;
+      color: #9e9e9e;
+    }
+
+    .history-loading {
+      padding: 20px;
+      text-align: center;
+      font-size: 0.85rem;
+      color: #9e9e9e;
+    }
+
+    .history-item {
+      padding: 12px 16px;
+      border-bottom: 1px solid #f0f0f0;
+      cursor: pointer;
+      transition: background 0.12s;
+      user-select: none;
+    }
+
+    .history-item:last-child { border-bottom: none; }
+    .history-item:hover  { background: #f5f5f5; }
+    .history-item:active { background: #e8f5e9; }
+
+    .history-date {
+      font-size: 0.72rem;
+      color: #9e9e9e;
+      margin-bottom: 4px;
+    }
+
+    .history-row {
+      font-size: 0.88rem;
+      color: #424242;
+      line-height: 1.6;
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .history-row.is-winner {
+      font-weight: 700;
+      color: #1b5e20;
+    }
+
+    .h-badge {
+      font-size: 0.68rem;
+      background: #2e7d32;
+      color: #fff;
+      padding: 1px 6px;
+      border-radius: 99px;
+      flex-shrink: 0;
+    }
+
+    .h-pct {
+      margin-left: auto;
+      font-size: 0.78rem;
+      color: #2e7d32;
+      font-weight: 700;
+    }
+
+    .history-hint {
+      font-size: 0.7rem;
+      color: #bdbdbd;
+      text-align: right;
+      padding: 6px 16px 8px;
+      border-top: 1px dashed #e0e0e0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>単価比較ツール</h1>
+      <p>みんなの比較履歴も見られます</p>
+    </header>
+
+    <!-- 入力カード -->
+    <div class="cards">
+      <div class="card" id="card-a">
+        <div class="card-header"><span class="card-label">商品A</span></div>
+        <div class="field">
+          <label for="name-a">商品名</label>
+          <input type="text" id="name-a" placeholder="例：ティッシュA">
+        </div>
+        <div class="field">
+          <label for="price-a">価格（円）</label>
+          <input type="number" id="price-a" placeholder="例：198" min="0" step="any">
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="qty-a">数量</label>
+            <input type="number" id="qty-a" placeholder="例：200" min="0" step="any">
+          </div>
+          <div class="field">
+            <label for="unit-a">単位</label>
+            <select id="unit-a">
+              <option value="枚">枚</option>
+              <option value="ml">ml</option>
+              <option value="g">g</option>
+              <option value="個">個</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" id="card-b">
+        <div class="card-header"><span class="card-label b">商品B</span></div>
+        <div class="field">
+          <label for="name-b">商品名</label>
+          <input type="text" id="name-b" placeholder="例：ティッシュB">
+        </div>
+        <div class="field">
+          <label for="price-b">価格（円）</label>
+          <input type="number" id="price-b" placeholder="例：248" min="0" step="any">
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="qty-b">数量</label>
+            <input type="number" id="qty-b" placeholder="例：260" min="0" step="any">
+          </div>
+          <div class="field">
+            <!-- Aと同じ単位に自動連動 -->
+            <label for="unit-b">単位</label>
+            <select id="unit-b" disabled>
+              <option value="枚">枚</option>
+              <option value="ml">ml</option>
+              <option value="g">g</option>
+              <option value="個">個</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="btn-compare">比較する</button>
+      <button id="btn-reset">リセット</button>
+    </div>
+
+    <div class="error" id="error-msg"></div>
+
+    <!-- 結果 -->
+    <div id="result">
+      <div class="result-cards">
+        <div class="result-card" id="res-a">
+          <div class="result-name" id="res-name-a">商品A</div>
+          <div class="result-price" id="res-price-a"></div>
+          <div id="badge-a"></div>
+        </div>
+        <div class="result-card" id="res-b">
+          <div class="result-name" id="res-name-b">商品B</div>
+          <div class="result-price" id="res-price-b"></div>
+          <div id="badge-b"></div>
+        </div>
+      </div>
+      <div class="diff-banner" id="diff-banner"></div>
+    </div>
+
+    <!-- 履歴 -->
+    <div id="history-section">
+      <div class="history-header">
+        <span class="history-title" id="history-title">みんなの履歴：枚</span>
+      </div>
+      <div id="history-list"><div class="history-loading">読み込み中...</div></div>
+      <div class="history-hint">タップで入力欄に復元</div>
+    </div>
+  </div>
+
+  <script>
+    /* ===== Supabase 設定 ===== */
+    const SUPABASE_URL = 'https://lzesbhorscarsgcgfgck.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx6ZXNiaG9yc2NhcnNnY2dmZ2NrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE4OTkyNzksImV4cCI6MjA5NzQ3NTI3OX0.AQ9bNdZftiAi9OAoCBfkPmK8E53Vw_NczuBU5X8V5to';
+    const HEADERS = {
+      'apikey': SUPABASE_KEY,
+      'Authorization': 'Bearer ' + SUPABASE_KEY,
+      'Content-Type': 'application/json'
+    };
+    const MAX_PER_UNIT = 30;
+
+    const $ = id => document.getElementById(id);
+
+    /* ===== Supabase API ===== */
+    async function fetchHistory(unit) {
+      const url = `${SUPABASE_URL}/rest/v1/comparisons`
+        + `?unit=eq.${encodeURIComponent(unit)}`
+        + `&order=created_at.desc`
+        + `&limit=${MAX_PER_UNIT}`;
+      const res = await fetch(url, { headers: HEADERS });
+      if (!res.ok) throw new Error('fetch failed');
+      return res.json();
+    }
+
+    async function insertEntry(entry) {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/comparisons`, {
+        method: 'POST',
+        headers: { ...HEADERS, 'Prefer': 'return=minimal' },
+        body: JSON.stringify(entry)
+      });
+      if (!res.ok) throw new Error('insert failed');
+    }
+
+    /* ===== 日時フォーマット ===== */
+    function formatDate(isoStr) {
+      const d = new Date(isoStr);
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}/${pad(d.getMonth()+1)}/${pad(d.getDate())} `
+           + `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    /* ===== 履歴レンダリング ===== */
+    async function renderHistory() {
+      const unit = $('unit-a').value;
+      $('history-title').textContent = `みんなの履歴：${unit}`;
+      const list = $('history-list');
+      list.innerHTML = '<div class="history-loading">読み込み中...</div>';
+
+      let entries;
+      try {
+        entries = await fetchHistory(unit);
+      } catch {
+        list.innerHTML = '<div class="history-empty">履歴の取得に失敗しました</div>';
+        return;
+      }
+
+      if (entries.length === 0) {
+        list.innerHTML = '<div class="history-empty">まだ履歴がありません</div>';
+        return;
+      }
+
+      list.innerHTML = entries.map((e, i) => {
+        const aWins = e.winner === 'A';
+        const bWins = e.winner === 'B';
+        const pctText = e.winner !== 'tie' ? `${e.pct}%お得` : '同価格';
+
+        const rowA = `
+          <div class="history-row ${aWins ? 'is-winner' : ''}">
+            ${aWins ? '<span class="h-badge">★</span>' : '<span style="width:22px;flex-shrink:0"></span>'}
+            <span>${e.name_a}　1${e.unit}=${Number(e.unit_price_a).toFixed(2)}円</span>
+            ${aWins ? `<span class="h-pct">${pctText}</span>` : ''}
+          </div>`;
+        const rowB = `
+          <div class="history-row ${bWins ? 'is-winner' : ''}">
+            ${bWins ? '<span class="h-badge">★</span>' : '<span style="width:22px;flex-shrink:0"></span>'}
+            <span>${e.name_b}　1${e.unit}=${Number(e.unit_price_b).toFixed(2)}円</span>
+            ${bWins ? `<span class="h-pct">${pctText}</span>` : ''}
+          </div>`;
+
+        return `
+          <div class="history-item" data-index="${i}">
+            <div class="history-date">${formatDate(e.created_at)}</div>
+            ${rowA}${rowB}
+          </div>`;
+      }).join('');
+
+      list.querySelectorAll('.history-item').forEach(el => {
+        el.addEventListener('click', () => restoreEntry(entries[parseInt(el.dataset.index)]));
+      });
+    }
+
+    /* ===== フォームに復元して自動比較 ===== */
+    function restoreEntry(e) {
+      $('name-a').value  = e.name_a;
+      $('price-a').value = e.price_a;
+      $('qty-a').value   = e.qty_a;
+      $('name-b').value  = e.name_b;
+      $('price-b').value = e.price_b;
+      $('qty-b').value   = e.qty_b;
+      $('unit-a').value  = e.unit;
+      $('unit-b').value  = e.unit;
+      compare();
+      setTimeout(() => $('result').scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+    }
+
+    /* ===== 単位の連動 ===== */
+    $('unit-a').addEventListener('change', () => {
+      $('unit-b').value = $('unit-a').value;
+      renderHistory();
+    });
+
+    /* ===== 比較 ===== */
+    $('btn-compare').addEventListener('click', compare);
+    $('btn-reset').addEventListener('click', reset);
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Enter') compare();
+    });
+
+    async function compare() {
+      const nameAInput = $('name-a').value.trim();
+      const nameBInput = $('name-b').value.trim();
+      const nameA  = nameAInput || '商品A';
+      const nameB  = nameBInput || '商品B';
+      const priceA = parseFloat($('price-a').value);
+      const priceB = parseFloat($('price-b').value);
+      const qtyA   = parseFloat($('qty-a').value);
+      const qtyB   = parseFloat($('qty-b').value);
+      const unit   = $('unit-a').value;
+
+      const errors = [];
+      if (isNaN(priceA) || priceA <= 0) errors.push('商品Aの価格を正しく入力してください。');
+      if (isNaN(priceB) || priceB <= 0) errors.push('商品Bの価格を正しく入力してください。');
+      if (isNaN(qtyA)   || qtyA   <= 0) errors.push('商品Aの数量を正しく入力してください。');
+      if (isNaN(qtyB)   || qtyB   <= 0) errors.push('商品Bの数量を正しく入力してください。');
+
+      const errEl = $('error-msg');
+      if (errors.length > 0) {
+        errEl.textContent = errors.join('　');
+        errEl.classList.add('show');
+        $('result').classList.remove('show');
+        return;
+      }
+      errEl.classList.remove('show');
+
+      const unitPriceA = priceA / qtyA;
+      const unitPriceB = priceB / qtyB;
+      const aWins = unitPriceA < unitPriceB;
+      const tie   = unitPriceA === unitPriceB;
+
+      $('res-name-a').textContent = nameA;
+      $('res-name-b').textContent = nameB;
+      $('res-price-a').innerHTML = `1${unit} = <strong>${unitPriceA.toFixed(2)}</strong><span>円</span>`;
+      $('res-price-b').innerHTML = `1${unit} = <strong>${unitPriceB.toFixed(2)}</strong><span>円</span>`;
+      $('res-a').className = 'result-card' + (aWins ? ' winner' : '');
+      $('res-b').className = 'result-card' + (!aWins && !tie ? ' winner' : '');
+      $('badge-a').innerHTML = aWins ? '<span class="badge">★ お得</span>' : '';
+      $('badge-b').innerHTML = (!aWins && !tie) ? '<span class="badge">★ お得</span>' : '';
+
+      const banner = $('diff-banner');
+      if (tie) {
+        banner.innerHTML = '両商品の単価は同じです';
+      } else {
+        const cheaper    = aWins ? nameA : nameB;
+        const expensive  = aWins ? nameB : nameA;
+        const cheaperP   = aWins ? unitPriceA : unitPriceB;
+        const expensiveP = aWins ? unitPriceB : unitPriceA;
+        const pct  = ((expensiveP - cheaperP) / expensiveP * 100).toFixed(1);
+        const diff = (expensiveP - cheaperP).toFixed(2);
+        banner.innerHTML =
+          `<strong>「${cheaper}」は「${expensive}」より ${pct}% お得</strong>` +
+          `<div class="sub">1単位あたり ${diff}円 の差</div>`;
+      }
+
+      $('result').classList.add('show');
+
+      // 商品名が両方入力済みのときだけ保存
+      if (nameAInput && nameBInput) {
+        const winner = tie ? 'tie' : (aWins ? 'A' : 'B');
+        const pct = tie ? '0' : ((Math.abs(unitPriceA - unitPriceB) / Math.max(unitPriceA, unitPriceB)) * 100).toFixed(1);
+        const btn = $('btn-compare');
+        btn.disabled = true;
+        btn.textContent = '保存中...';
+        try {
+          await insertEntry({
+            unit, name_a: nameA, price_a: priceA, qty_a: qtyA,
+            name_b: nameB, price_b: priceB, qty_b: qtyB,
+            unit_price_a: unitPriceA, unit_price_b: unitPriceB,
+            winner, pct
+          });
+          await renderHistory();
+        } catch {
+          /* 保存失敗は無視してUIに影響させない */
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '比較する';
+        }
+      }
+    }
+
+    function reset() {
+      ['name-a','name-b','price-a','price-b','qty-a','qty-b'].forEach(id => $(id).value = '');
+      $('unit-a').selectedIndex = 0;
+      $('unit-b').selectedIndex = 0;
+      $('error-msg').classList.remove('show');
+      $('result').classList.remove('show');
+      $('res-a').className = 'result-card';
+      $('res-b').className = 'result-card';
+    }
+
+    /* ===== 初期描画 ===== */
+    renderHistory();
+  </script>
+</body>
+</html>
